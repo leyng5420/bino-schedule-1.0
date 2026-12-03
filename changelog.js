@@ -1,7 +1,40 @@
 /* bino schedule: nhật ký cập nhật. Mỗi bản mới chỉ cần thêm một mục vào đầu danh sách.
-   demo: calendars, eye, now, views, theme, weather, miu
-   action (nút Thử ngay): add, calendars, eye, month, theme, weather, miu */
+   demo: calendars, eye, now, views, theme, weather, miu, note, health, remind, brand
+   action (nút Thử ngay): add, calendars, eye, month, theme, weather, miu, health, health-nhac */
 window.BINO_CHANGELOG = [
+  {
+    version: '1.1',
+    date: '2026-12-03',
+    intro: '{ten} ơi, bản 1.1 tới rồi! App đổi tên thành BINO DAY\'S, có ghi chú kèm ảnh, sổ sức khoẻ, và Miu biết nhắc việc đúng giờ luôn.',
+    slides: [
+      {
+        title: 'Giao diện mới BINO DAY\'S', demo: 'brand', action: 'theme',
+        say: 'App có tên và áo mới rồi nè: BINO DAY\'S. Logo chữ B, màu xanh lá và vàng bơ, thêm chút hạt nhiễu cho ấm.',
+        steps: ['Icon trên màn hình chính, màn chào và màu app đều theo logo mới.', 'Muốn quay lại màu cũ: ⋯ → Giao diện → chọn chủ đề Matcha dâu.', 'Icon trên iPhone chưa đổi thì xóa BINO khỏi màn hình chính rồi thêm lại.']
+      },
+      {
+        title: 'Ghi chú có ảnh và hạn', demo: 'note', action: 'add',
+        say: 'Giờ ghi chú gắn thẳng vào lịch, thêm được ảnh và hạn chót. Thẻ nào có ghi chú sẽ có icon 📝 và dòng xem trước.',
+        steps: ['Bấm nút + rồi viết ghi chú ngay khi tạo lịch, hoặc mở một buổi có sẵn ra để thêm.', 'Chạm ô "+ Ảnh" để chụp hoặc chọn tối đa 4 ảnh. Chạm ảnh để xem to.', 'Đặt hạn nếu cần, Miu sẽ nhắc khi gần tới hạn.']
+      },
+      {
+        title: 'Đổi tên lịch đã tạo', demo: 'calendars', action: 'calendars',
+        say: 'Đặt tên lịch xong muốn đổi? Dễ ợt.',
+        steps: ['Trong form +, chọn lịch rồi bấm "✎ Sửa lịch".', 'Hoặc vào ⋯ → Các lịch → Sửa.', 'Đổi tên, màu, kiểu tô rồi bấm Lưu lịch.']
+      },
+      {
+        title: 'Sổ sức khoẻ', demo: 'health', action: 'health',
+        say: 'Có chỗ riêng cho sức khoẻ của {ten}: ghi bệnh đang theo dõi, thuốc theo đơn, ảnh đơn thuốc và nhật ký mỗi ngày.',
+        steps: ['Bấm nút trái tim cạnh nút ⋯ ở góc trên.', 'Mục Nhật ký: chọn cảm giác hôm nay, triệu chứng, giờ ngủ, thêm ảnh.', 'Mục Bệnh: ghi thuốc đúng theo đơn bác sĩ, lịch tái khám.']
+      },
+      {
+        title: 'Lời nhắc và Miu nhắc việc', demo: 'remind', action: 'health-nhac',
+        say: 'Nhờ Miu nhắc uống thuốc, chạy bộ, hay gì cũng được. Lịch sắp tới giờ hay ghi chú sắp hết hạn Miu cũng báo luôn.',
+        steps: ['Sức khoẻ → Lời nhắc → Thêm lời nhắc, chọn giờ và các ngày.', 'Lời nhắc hiện trên lịch mỗi ngày, chạm để tick xong.', 'Miu nhắc khi app đang mở. Muốn iPhone reo cả khi đóng app, bấm "Tải lời nhắc .ics".']
+      }
+    ],
+    outro: 'Hết rồi đó. Nhớ uống thuốc đúng giờ, Miu canh {ten} đó nha.'
+  },
   {
     version: '1.0',
     date: '2026-11-19',

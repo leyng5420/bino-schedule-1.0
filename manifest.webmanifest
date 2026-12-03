@@ -1,14 +1,14 @@
 {
-  "name": "bino schedule",
-  "short_name": "BINO",
+  "name": "BINO DAY'S",
+  "short_name": "BINO DAY'S",
   "description": "Lịch cá nhân của Cún, có Miu làm quân sư thư ký",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#141315",
-  "theme_color": "#141315",
+  "background_color": "#1F4A26",
+  "theme_color": "#0E1810",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

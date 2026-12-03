@@ -1,4 +1,4 @@
-/* bino schedule 1.0: Miu, quân sư thư ký */
+/* BINO DAY'S 1.1: Miu, quân sư thư ký */
 (function () {
   'use strict';
   const B = window.Bino;
@@ -7,7 +7,7 @@
     '<path d="M22 48 L30 12 L52 36 Z" fill="#F1E8C1"/><path d="M98 48 L90 12 L68 36 Z" fill="#F1E8C1"/>' +
     '<path d="M30 40 L33 22 L44 35 Z" fill="#DA95AA"/><path d="M90 40 L87 22 L76 35 Z" fill="#DA95AA"/>' +
     '<ellipse cx="60" cy="98" rx="38" ry="30" fill="#F1E8C1"/><circle cx="60" cy="56" r="38" fill="#F1E8C1"/>' +
-    '<path d="M28 80 Q60 96 92 80 L92 90 Q60 106 28 90 Z" fill="#A2AD61"/><rect x="74" y="86" width="12" height="22" rx="5" fill="#A2AD61"/>' +
+    '<path d="M28 80 Q60 96 92 80 L92 90 Q60 106 28 90 Z" fill="#5E8F45"/><rect x="74" y="86" width="12" height="22" rx="5" fill="#5E8F45"/>' +
     '<g class="miu-eyes"><ellipse cx="45" cy="56" rx="5" ry="7" fill="#1F1C20"/><ellipse cx="75" cy="56" rx="5" ry="7" fill="#1F1C20"/>' +
     '<circle cx="47" cy="53" r="1.8" fill="#FFF8FB"/><circle cx="77" cy="53" r="1.8" fill="#FFF8FB"/></g>' +
     '<ellipse cx="35" cy="68" rx="7" ry="4" fill="#E9A3B9"/><ellipse cx="85" cy="68" rx="7" ry="4" fill="#E9A3B9"/>' +
@@ -21,7 +21,7 @@
 
   const fill = t => String(t).replace(/\{ten\}/g, B.state.settings.ten || 'Cún');
   const $ = id => document.getElementById(id);
-  let hideTimer = null, phase = 'hidden';
+  let hideTimer = null, phase = 'hidden', kind = 'chat';
 
   function ms() {
     const st = B.state.settings.miuState;
@@ -56,17 +56,31 @@
     return list[Math.floor(Math.random() * list.length)];
   }
 
-  function show(text) {
+  // opts: { actions: [{ label, fn, primary }], ms, kind: 'remind' }
+  function show(text, opts) {
     const box = $('miu');
     if (!box || !text) return false;
+    opts = opts || {};
     clearTimeout(hideTimer);
     $('miuText').textContent = fill(text);
     $('miuShoo').hidden = true;
+    const acts = $('miuActs');
+    acts.innerHTML = '';
+    (opts.actions || []).forEach(a => {
+      const b = document.createElement('button');
+      b.textContent = a.label;
+      if (a.primary) b.className = 'primary';
+      b.onclick = ev => { ev.stopPropagation(); hide(); if (a.fn) a.fn(); };
+      acts.appendChild(b);
+    });
+    acts.hidden = !(opts.actions && opts.actions.length);
+    kind = opts.kind || 'chat';
+    box.classList.toggle('remind', kind === 'remind');
     box.hidden = false;
     box.classList.remove('run');
     requestAnimationFrame(() => box.classList.add('up'));
     phase = 'up';
-    hideTimer = setTimeout(hide, 12000);
+    hideTimer = setTimeout(hide, opts.ms || 12000);
     return true;
   }
 
@@ -81,6 +95,7 @@
 
   function ask() {
     if (phase !== 'up') return;
+    if (kind === 'remind') { hide(); return; }
     clearTimeout(hideTimer);
     $('miuShoo').hidden = false;
     $('miuShoo').focus();
@@ -134,5 +149,5 @@
     $('miuShoo').addEventListener('click', shoo);
   }
 
-  B.miu = { SVG, FREQ_LABEL, bind, show, hide, maybeShow, fill, isOpen: () => phase !== 'hidden' };
+  B.miu = { SVG, FREQ_LABEL, bind, show, hide, maybeShow, fill, isOpen: () => phase !== 'hidden', phase: () => phase, kind: () => kind };
 })();

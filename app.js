@@ -1,4 +1,4 @@
-/* bino schedule 1.0: giao diện */
+/* BINO DAY'S 1.1: giao diện */
 (function () {
   'use strict';
   const B = window.Bino;
@@ -22,6 +22,8 @@
   let wx = null, wxLoading = false;
   let firstScroll = true;
   let formCtx = null, calDraft = null, imgPurpose = null, tourState = null;
+  let imgDraft = null;          // ảnh đính kèm đang soạn (ghi chú, nhật ký sức khoẻ)
+  const MAX_IMG = 4;
 
   const monday = () => mondayOf(cursor);
   const todayS = () => ymd(new Date());
@@ -149,6 +151,7 @@
     if (x.daDoi) b.push('<span class="badge">dời từ ' + dayShort(x.goc.date) + (x.allDay ? '' : ' ' + hm(x.goc.s)) + '</span>');
     if (x.boQua) b.push('<span class="badge">bỏ qua</span>');
     if (x.phut) b.push('<span class="badge">thực tế ' + x.phut + ' phút</span>');
+    if (x.han) { const k = dueKind(x); b.push('<span class="badge' + (k ? ' ' + k : '') + '">' + dueLabel(x) + '</span>'); }
     return b.length ? '<div class="badges">' + b.join('') + '</div>' : '';
   }
   function checkBtn(x) {
@@ -167,15 +170,36 @@
     if (x.thua) c.push('lose');
     return c.join(' ');
   }
+  /* ---------- Ghi chú trên thẻ ---------- */
+  function dueKind(x) {
+    if (!x.han || x.xong) return '';
+    const t = todayS(), tm = ymd(addDays(new Date(), 1));
+    return x.han < t ? 'bad' : x.han <= tm ? 'soon' : '';
+  }
+  function dueLabel(x) {
+    const t = todayS(), tm = ymd(addDays(new Date(), 1));
+    const when = x.han === t ? 'hôm nay' : x.han === tm ? 'ngày mai' : short(x.han);
+    return (x.han < t && !x.xong ? 'quá hạn ' : 'hạn ') + when + (x.hanGio ? ' ' + x.hanGio : '');
+  }
+  function firstLine(t) { return String(t || '').split('\n').map(v => v.trim()).find(Boolean) || ''; }
+  function noteLine(x) {
+    if (!x.ghiChu && !x.anh.length) return '';
+    const prev = firstLine(x.ghiChu);
+    return '<div class="cnote" aria-label="Có ghi chú' + (x.anh.length ? ', ' + x.anh.length + ' ảnh' : '') + (prev ? ': ' + esc(prev) : '') + '">' +
+      '<span class="nico" aria-hidden="true">📝</span>' + (x.anh.length ? '<span class="nimg" aria-hidden="true">🖼' + (x.anh.length > 1 ? x.anh.length : '') + '</span>' : '') +
+      '<span class="nprev" aria-hidden="true">' + (prev ? esc(prev) : x.anh.length + ' ảnh') + '</span></div>';
+  }
+  function noteIcons(x) { return (x.ghiChu || x.anh.length ? '📝' : '') + (x.anh.length ? '🖼' : ''); }
+
   function cardHtml(x) {
     return '<article class="' + stateCls(x, 'card') + '" style="' + styleOf(x) + '">' + checkBtn(x) +
       '<div class="cbody" data-open="' + esc(x.id) + '"><div class="ct">' + esc(x.ten) + '</div><div class="cm">' + hm(x.s) + ' – ' + hm(x.e) + '</div>' +
-      badgesFor(x) + (x.ghiChu ? '<div class="cnote">' + esc(x.ghiChu) + '</div>' : '') + '</div>' + actionBtns(x) + '</article>';
+      badgesFor(x) + noteLine(x) + '</div>' + actionBtns(x) + '</article>';
   }
   function taskHtml(x) {
     return '<div class="' + stateCls(x, 'task') + '" style="' + styleOf(x) + '">' + checkBtn(x) +
       '<div class="tbody" data-open="' + esc(x.id) + '"><span class="tt">' + (x.quanTrong ? '<span class="star" aria-label="Quan trọng">★</span> ' : '') +
-      esc(x.ten) + '</span>' + badgesFor(x) + (x.ghiChu ? '<div class="cnote">' + esc(x.ghiChu) + '</div>' : '') + '</div>' + actionBtns(x) + '</div>';
+      esc(x.ten) + '</span>' + badgesFor(x) + noteLine(x) + '</div>' + actionBtns(x) + '</div>';
   }
   const nowLine = () => '<div class="nowline" aria-label="Bây giờ ' + hm(nowH()) + '"><span>' + hm(nowH()) + '</span></div>';
   const weatherBlock = () => B.weather.cardHtml(wx, wxLoading);
@@ -191,11 +215,13 @@
       const evs = vis.filter(x => x.date === ds && !x.allDay).sort((a, b) => a.s - b.s || a.e - b.e);
       h += '<section class="dayrow' + (ds === t ? ' today' : '') + '" id="d-' + ds + '" data-drop="' + ds + '" aria-label="' + DAY_FULL[d.getDay()] + ' ' + short(ds) + '">' +
         '<div class="dlabel" aria-hidden="true"><span class="dw">' + DAY_SHORT[d.getDay()] + '</span><span class="dn">' + d.getDate() + '</span></div><div class="ditems">';
+      const hs = B.health.dayStrip(ds);
+      h += hs;
       tasks.forEach(x => { h += taskHtml(x); });
       let placed = ds !== t;
       evs.forEach(x => { if (!placed && x.s >= nh) { h += nowLine(); placed = true; } h += cardHtml(x); });
       if (!placed) h += nowLine();
-      if (!tasks.length && !evs.length) h += '<button class="addhere" data-add="' + ds + '">Trống. Chạm để thêm lịch</button>';
+      if (!tasks.length && !evs.length) h += '<button class="addhere" data-add="' + ds + '">' + (hs ? 'Chưa có lịch. Chạm để thêm' : 'Trống. Chạm để thêm lịch') + '</button>';
       h += '</div></section>';
     }
     $('board').innerHTML = h + '</div>';
@@ -213,7 +239,8 @@
     let h = '<div class="agenda">' + (ds === t ? weatherBlock() : '') +
       '<div class="seg halfseg" role="group" aria-label="Chọn buổi"><button data-half="sang" aria-pressed="' + (half === 'sang') + '">Sáng 0h – 12h</button>' +
       '<button data-half="chieu" aria-pressed="' + (half === 'chieu') + '">Chiều tối 12h – 24h</button></div>';
-    if (tasks.length) h += '<div class="ditems" style="margin-bottom:12px">' + tasks.map(taskHtml).join('') + '</div>';
+    const hs = B.health.dayStrip(ds);
+    if (tasks.length || hs) h += '<div class="ditems" style="margin-bottom:12px">' + hs + tasks.map(taskHtml).join('') + '</div>';
     h += '<div class="btl" style="height:' + (12 * H) + 'px">';
     for (let k = from; k <= to; k++) {
       const top = (k - from) * H;
@@ -222,8 +249,8 @@
     lanesIn.forEach(x => {
       h += '<div class="' + stateCls(x, 'bev') + '" style="' + styleOf(x) + ';top:' + ((x.s - from) * H + 1) + 'px;height:' + Math.max((x.e - x.s) * H - 2, 26) +
         'px;left:calc(46px + (100% - 50px) * ' + (x.lane / x.n) + ');width:calc((100% - 50px) / ' + x.n + ' - 4px)">' +
-        '<button class="evopen" data-open="' + esc(x.id) + '" aria-label="' + esc(x.ten + ', ' + hm(x.os) + ' đến ' + hm(x.oe)) + '">' +
-        '<span class="t">' + (x.xong ? '✓ ' : '') + esc(x.ten) + '</span><span class="h">' + hm(x.os) + ' – ' + hm(x.oe) + '</span>' +
+        '<button class="evopen" data-open="' + esc(x.id) + '" aria-label="' + esc(x.ten + ', ' + hm(x.os) + ' đến ' + hm(x.oe) + (x.coGhiChu ? ', có ghi chú' : '')) + '">' +
+        '<span class="t">' + (x.xong ? '✓ ' : '') + esc(x.ten) + '</span><span class="h">' + hm(x.os) + ' – ' + hm(x.oe) + (noteIcons(x) ? ' ' + noteIcons(x) : '') + '</span>' +
         (x.thua ? '<span class="f">trùng giờ</span>' : '') + '</button></div>';
     });
     const nh = nowH();
@@ -245,7 +272,7 @@
       const d = addDays(monday(), i), ds = ymd(d);
       h += '<div class="gh' + (ds === t ? ' today' : '') + '" data-drop="' + ds + '"><div class="gdn">' + DAY_SHORT[d.getDay()] + '</div><div class="gdd">' + d.getDate() + '</div>' +
         vis.filter(x => x.date === ds && x.allDay).map(x => '<button class="gtask' + (x.xong ? ' done' : '') + '" data-open="' + esc(x.id) + '" style="' + styleOf(x) + '">' +
-          (x.quanTrong ? '★ ' : '') + esc(x.ten) + '</button>').join('') + '</div>';
+          (x.quanTrong ? '★ ' : '') + esc(x.ten) + (noteIcons(x) ? ' ' + noteIcons(x) : '') + '</button>').join('') + '</div>';
     }
     h += '<div class="col tcol" style="height:' + tall + 'px">';
     for (let k = Smin + 1; k < Emax; k++) h += '<span class="tlabel" style="top:' + (k - Smin) * H + 'px">' + k + 'h</span>';
@@ -258,10 +285,11 @@
         const flags = [];
         if (x.thua) flags.push('trùng giờ');
         if (x.daDoi) flags.push('đã dời');
-        if (x.ghiChu) flags.push('có ghi chú');
+        const said = flags.slice();
+        if (x.ghiChu || x.anh.length) { said.push('có ghi chú'); flags.push(noteIcons(x)); }
         h += '<div class="' + stateCls(x, 'ev') + '" style="' + styleOf(x) + ';top:' + ((x.s - Smin) * H + 1) + 'px;height:' + Math.max(dur(x) * H - 2, 22) +
           'px;left:calc(' + (x.lane / x.n * 100) + '% + 3px);width:calc(' + (100 / x.n) + '% - 6px)">' +
-          '<button class="evopen" data-open="' + esc(x.id) + '" aria-label="' + esc(x.ten + ', ' + hm(x.s) + ' đến ' + hm(x.e) + (flags.length ? ', ' + flags.join(', ') : '')) + '">' +
+          '<button class="evopen" data-open="' + esc(x.id) + '" aria-label="' + esc(x.ten + ', ' + hm(x.s) + ' đến ' + hm(x.e) + (said.length ? ', ' + said.join(', ') : '')) + '">' +
           '<span class="t">' + (x.xong ? '✓ ' : '') + esc(x.ten) + '</span><span class="h">' + hm(x.s) + '–' + hm(x.e) + '</span>' +
           (flags.length ? '<span class="f">' + flags.join(', ') + '</span>' : '') + '</button>' +
           '<button class="handle mini" data-drag="' + esc(x.id) + '" aria-label="Kéo để dời ' + esc(x.ten) + '">⋮</button></div>';
@@ -340,14 +368,15 @@
       const parts = Object.entries(s.byTitle[c.id]);
       if (parts.length) detail += '<p class="detail">' + esc(c.ten) + ': ' + parts.map(([k, v]) => esc(k) + ' ' + fmtHours(v)).join(', ') + '</p>';
     });
-    const notes = current.filter(x => x.ghiChu).sort((a, b) => (a.date + hm(a.s)).localeCompare(b.date + hm(b.s)));
+    const notes = current.filter(x => x.coGhiChu).sort((a, b) => (a.date + hm(a.s)).localeCompare(b.date + hm(b.s)));
     let h = '<div><h2>Giờ theo lịch</h2>' + (bars || '<p class="detail">Tuần này chưa có lịch nào.</p>') + detail + '</div>' +
       '<div><h2>Buổi trong tuần</h2><div class="counts">' +
       '<div class="count"><b>' + s.nDone + '/' + s.nPlan + '</b>buổi hoàn thành</div>' +
       '<div class="count' + (s.nOpen ? ' alert' : '') + '"><b>' + s.nOpen + '</b>buổi đã qua chưa tick</div>' +
       '<div class="count"><b>' + s.nMoved + '</b>buổi đã dời</div><div class="count"><b>' + s.nSkip + '</b>buổi bỏ qua</div>' +
       (s.tTotal ? '<div class="count"><b>' + s.tDone + '/' + s.tTotal + '</b>việc cần làm đã xong</div>' : '') + '</div></div>';
-    if (notes.length) h += '<div><h2>Ghi chú trong tuần</h2><ul class="notes">' + notes.map(x => '<li><span>' + dayShort(x.date) + ', ' + esc(x.ten) + '</span>' + esc(x.ghiChu) + '</li>').join('') + '</ul></div>';
+    if (notes.length) h += '<div><h2>Ghi chú trong tuần</h2><ul class="notes">' + notes.map(x => '<li><button class="nli" data-open="' + esc(x.id) + '"><span>' + dayShort(x.date) + ', ' + esc(x.ten) +
+      (x.han ? ' · ' + dueLabel(x) : '') + '</span>' + (x.ghiChu ? esc(x.ghiChu) : '') + (x.anh.length ? '<i class="nimgs">' + x.anh.slice(0, 4).map(k => B.images[k] ? '<img src="' + B.images[k] + '" alt="">' : '').join('') + '</i>' : '') + '</button></li>').join('') + '</ul></div>';
     $('summary').innerHTML = h;
   }
 
@@ -450,7 +479,55 @@
     if (!$('dlg').open) $('dlg').showModal();
     $('dlgBody').scrollTop = 0;
   }
-  function closeSheet() { openId = null; formCtx = null; calDraft = null; if ($('dlg').open) $('dlg').close(); }
+  function closeSheet() { discardImgDraft(); openId = null; formCtx = null; calDraft = null; if (B.health) B.health.reset(); if ($('dlg').open) $('dlg').close(); }
+
+  /* ---------- Ảnh đính kèm (dùng chung cho ghi chú và nhật ký sức khoẻ) ---------- */
+  function startImgDraft(list) {
+    discardImgDraft();
+    imgDraft = { anh: (list || []).slice(), added: [], removed: [] };
+  }
+  function discardImgDraft() {
+    if (imgDraft) imgDraft.added.forEach(k => B.idb.del(k));
+    imgDraft = null;
+  }
+  // Giữ ảnh đã chọn, xóa hẳn ảnh đã bỏ; trả về danh sách ảnh cuối cùng
+  function commitImgDraft() {
+    if (!imgDraft) return [];
+    const out = imgDraft.anh.slice();
+    imgDraft.removed.forEach(k => { if (!out.includes(k)) B.idb.del(k); });
+    imgDraft = null;
+    return out;
+  }
+  function thumbsHtml() {
+    const a = imgDraft ? imgDraft.anh : [];
+    return a.map((k, i) => '<div class="nth"><button type="button" class="nthv" data-act="img-view" data-v="' + esc(k) + '" aria-label="Xem ảnh ' + (i + 1) + '">' +
+      (B.images[k] ? '<img src="' + B.images[k] + '" alt="">' : '') + '</button><button type="button" class="nthx" data-act="img-del" data-v="' + esc(k) + '" aria-label="Bỏ ảnh ' + (i + 1) + '">&times;</button></div>').join('') +
+      (a.length < MAX_IMG ? '<button type="button" class="nadd" data-act="img-add" aria-label="Thêm ảnh"><span aria-hidden="true">+</span>Ảnh</button>' : '');
+  }
+  function drawThumbs() { const el = $('nThumbs'); if (el) el.innerHTML = thumbsHtml(); }
+  // Khối ghi chú: chữ, ảnh, hạn. v = { ghiChu, han, hanGio }
+  function noteBox(v, hint) {
+    return '<fieldset class="notebox"><legend>📝 Ghi chú</legend>' +
+      '<textarea id="fNote" rows="3" aria-label="Nội dung ghi chú" placeholder="Viết gì đó… dòng đầu tiên sẽ hiện trên thẻ lịch">' + esc(v.ghiChu) + '</textarea>' +
+      '<div class="nthumbs" id="nThumbs">' + thumbsHtml() + '</div>' +
+      '<div class="fields"><label>Hạn (không bắt buộc)<input type="date" id="fHan" value="' + esc(v.han) + '"></label>' +
+      '<label>Giờ hạn<input type="time" id="fHanGio" value="' + esc(v.hanGio) + '"></label></div>' +
+      (hint ? '<p class="fine">' + hint + '</p>' : '') + '</fieldset>';
+  }
+  function readNote() {
+    return { ghiChu: $('fNote') ? $('fNote').value.trim() : '', han: $('fHan') ? $('fHan').value : '', hanGio: $('fHan') && $('fHan').value && $('fHanGio') ? $('fHanGio').value : '' };
+  }
+  function imgAct(act, v) {
+    if (!imgDraft) return;
+    if (act === 'img-add') { if (imgDraft.anh.length >= MAX_IMG) return toast('Mỗi ghi chú tối đa ' + MAX_IMG + ' ảnh'); return pickImage('note', true); }
+    if (act === 'img-del') { imgDraft.anh = imgDraft.anh.filter(k => k !== v); if (imgDraft.added.includes(v)) { imgDraft.added = imgDraft.added.filter(k => k !== v); B.idb.del(v); } else imgDraft.removed.push(v); drawThumbs(); }
+    if (act === 'img-view') viewImage(v);
+  }
+  function viewImage(k) {
+    if (!B.images[k]) return;
+    $('lbImg').src = B.images[k];
+    $('lb').showModal();
+  }
   const head = (title, extra) => '<div class="sh-head plain"><h2 id="dlgTitle">' + title + '</h2><button class="close" data-act="close" aria-label="Đóng">&times;</button></div>' + (extra || '');
   const err = msg => { const el = $('fErr'); if (el) el.textContent = msg; return false; };
 
@@ -474,7 +551,8 @@
       '<div class="fields' + (x.allDay ? ' one' : '') + '"><label>Ngày<input type="date" id="fDate" value="' + x.date + '"></label>' +
       (x.allDay ? '' : '<label>Bắt đầu<input type="time" id="fTime" value="' + hm(x.s) + '"></label>') + '</div></fieldset>';
     if (!x.allDay) h += '<label>Thời lượng thực tế (phút)<input type="number" id="fPhut" min="1" step="5" inputmode="numeric" value="' + Math.round(real(x) * 60) + '"></label>';
-    h += '<label>Ghi chú<textarea id="fNote" rows="3" placeholder="Học viên vắng 2, cần ôn lại đoạn điệp khúc">' + esc(x.ghiChu) + '</textarea></label>' +
+    startImgDraft(x.anh);
+    h += noteBox(x, x.lap ? 'Ghi chú chỉ gắn với buổi ' + dayShort(x.date) + ', không áp cho cả chuỗi.' : '') +
       '<p class="err" id="fErr" role="alert"></p>' +
       '<div class="actions"><button class="primary" data-act="save">Lưu thay đổi</button>' +
       '<button data-act="skip">' + (x.boQua ? 'Hủy bỏ qua' : 'Bỏ qua buổi này') + '</button>' +
@@ -507,7 +585,10 @@
     const L = Object.assign({}, S.log[x.id]);
     L.doiNgay = date !== x.goc.date ? date : undefined;
     if (!x.allDay) { L.doiGio = time !== hm(x.goc.s) ? time : undefined; L.phutThucTe = phut !== Math.round(dur(x.goc) * 60) ? phut : undefined; }
-    L.ghiChu = $('fNote').value.trim();
+    const n = readNote();
+    L.ghiChu = n.ghiChu; L.han = n.han || undefined; L.hanGio = n.hanGio || undefined;
+    const anh = commitImgDraft();
+    L.anh = anh.length ? anh : undefined;
     L.xong = $('fXong').checked;
     if (L.xong) L.boQua = undefined;
     const moved = date !== x.date || (!x.allDay && time !== hm(x.s));
@@ -578,9 +659,10 @@
       tuyChon: !!sr.tuyChon, quanTrong: !!sr.quanTrong, mau: sr.mau || ''
     } : {
       kind: formCtx.kind || 'event', ten: '', lich: (B.CAL.viec ? 'viec' : S.data.calendars[0].id), date: ds, tu: hm(st), den: hm(Math.min(24, en)),
-      rep: 'none', days: [parseDate(ds).getDay()], until: '', tuyChon: false, quanTrong: false, mau: ''
+      rep: 'none', days: [parseDate(ds).getDay()], until: '', tuyChon: false, quanTrong: false, mau: '', ghiChu: '', han: '', hanGio: ''
     };
     formCtx.f = f;
+    if (!sr) startImgDraft([]); else discardImgDraft();
     drawForm();
   }
   function readForm() {
@@ -595,6 +677,7 @@
     if ($('aUntil')) f.until = v('aUntil');
     if ($('aOpt')) f.tuyChon = $('aOpt').checked;
     if ($('aQuan')) f.quanTrong = $('aQuan').checked;
+    if ($('fNote')) Object.assign(f, readNote());
   }
   function drawForm() {
     const f = formCtx.f, edit = formCtx.mode === 'edit';
@@ -606,7 +689,8 @@
     h += '<label>Tên<input type="text" id="aTen" maxlength="80" value="' + esc(f.ten) + '" placeholder="Họp nhóm biên đạo"></label>' +
       '<div><span class="lab" id="aLichLab">Thuộc lịch</span><div class="picks" role="radiogroup" aria-labelledby="aLichLab">' +
       S.data.calendars.map(c => '<label class="pick" style="--c:' + c.mau + '"><input type="radio" name="aLich" value="' + esc(c.id) + '"' + (c.id === f.lich ? ' checked' : '') +
-        '><span>' + esc(c.ten) + '</span></label>').join('') + '<button type="button" class="pick-add" data-act="cal-new-from-form">+ Lịch mới</button></div></div>';
+        '><span>' + esc(c.ten) + '</span></label>').join('') + '<button type="button" class="pick-add" data-act="cal-new-from-form">+ Lịch mới</button>' +
+      '<button type="button" class="pick-add" data-act="cal-edit-from-form" aria-label="Đổi tên hoặc màu lịch đang chọn">✎ Sửa lịch</button></div></div>';
     if (!isDates) h += '<label>' + (f.rep === 'none' ? 'Ngày' : 'Bắt đầu từ ngày') + '<input type="date" id="aDate" value="' + esc(f.date) + '"></label>';
     if (f.kind === 'event') h += '<div class="fields"><label>Từ<input type="time" id="aTu" value="' + esc(f.tu) + '"></label><label>Đến<input type="time" id="aDen" value="' + esc(f.den) + '"></label></div>';
     if (isDates) h += '<p class="fine">Lịch này lặp theo danh sách ngày cố định có sẵn. Bạn vẫn đổi được tên, lịch, giờ và màu.</p>';
@@ -623,8 +707,9 @@
     else h += '<label class="bigtoggle"><input type="checkbox" id="aQuan"' + (f.quanTrong ? ' checked' : '') + '> Đánh dấu quan trọng ★</label>';
     h += '<div><span class="lab">Màu riêng cho mục này</span><div class="swatches">' + pal.map(c =>
       '<button type="button" class="sw' + (c ? '' : ' swnone') + '" data-act="mau" data-v="' + c + '" aria-pressed="' + ((f.mau || '') === c) + '" aria-label="' + (c ? 'Màu ' + c : 'Theo màu của lịch') + '"' +
-      (c ? ' style="--c:' + c + '"' : '') + '>' + (c ? '' : 'Theo lịch') + '</button>').join('') + '</div></div>' +
-      '<p class="err" id="fErr" role="alert"></p><div class="actions"><button class="primary" data-act="form-save">' + (edit ? 'Lưu thay đổi' : 'Thêm vào lịch') + '</button></div>';
+      (c ? ' style="--c:' + c + '"' : '') + '>' + (c ? '' : 'Theo lịch') + '</button>').join('') + '</div></div>';
+    if (!edit) h += noteBox(f, f.rep !== 'none' ? 'Với lịch lặp, ghi chú gắn vào buổi đầu tiên. Buổi nào cần ghi chú riêng thì mở buổi đó ra thêm.' : '');
+    h += '<p class="err" id="fErr" role="alert"></p><div class="actions"><button class="primary" data-act="form-save">' + (edit ? 'Lưu thay đổi' : 'Thêm vào lịch') + '</button></div>';
     openSheet(h);
   }
   function saveForm() {
@@ -653,6 +738,14 @@
     sr.tuyChon = f.kind === 'event' && f.tuyChon; sr.quanTrong = f.kind === 'task' && f.quanTrong;
     sr.mau = isHex(f.mau) ? f.mau : null;
     B.saveData();
+    if (!edit) {
+      const anh = commitImgDraft();
+      if (f.ghiChu || anh.length || f.han) {
+        const first = B.expand(parseDate(sr.date), addDays(parseDate(sr.date), 400)).filter(i => i.sid === sr.id).sort((a, b) => a.date.localeCompare(b.date))[0];
+        if (first) setEntry(first.id, Object.assign({}, S.log[first.id], { ghiChu: f.ghiChu, anh: anh.length ? anh : undefined, han: f.han || undefined, hanGio: f.hanGio || undefined }));
+        else anh.forEach(k => B.idb.del(k));
+      }
+    }
     closeSheet();
     if (!edit && f.date) cursor = parseDate(f.date);
     render();
@@ -717,11 +810,11 @@
   }
   function drawCalEdit(showDel) {
     const c = calDraft, th = B.theme;
-    const pal = [...new Set((th.THEMES[S.settings.theme] || th.THEMES.matcha).pal.concat(th.PALETTE))];
+    const pal = [...new Set((th.THEMES[S.settings.theme] || th.THEMES.binoday).pal.concat(th.PALETTE))];
     const sw = (act, sel) => pal.map(p => '<button type="button" class="sw" data-act="' + act + '" data-v="' + p + '" aria-pressed="' + (sel === p) + '" aria-label="Màu ' + p + '" style="--c:' + p + '"></button>').join('');
     const preview = B.theme.fillVars(c, c.mau);
     const n = c.id ? S.data.series.filter(s => s.lich === c.id).length : 0;
-    let h = head(c.id ? 'Sửa lịch' : 'Tạo lịch mới') +
+    let h = head(c.id ? 'Sửa lịch ' + esc(B.CAL[c.id] ? B.CAL[c.id].ten : c.ten) : 'Tạo lịch mới') +
       '<label>Tên lịch<input type="text" id="cTen" maxlength="40" value="' + esc(c.ten) + '" placeholder="Gia đình"></label>' +
       '<div><span class="lab">Màu chính</span><div class="swatches">' + sw('cal-mau', c.mau) + '<label class="sw swcustom" aria-label="Chọn màu khác"><input type="color" id="cColor" value="' + c.mau + '"></label></div></div>' +
       '<div><span class="lab">Kiểu tô thẻ</span><div class="seg three" role="group" aria-label="Kiểu tô"><button type="button" data-act="cal-fill" data-v="color" aria-pressed="' + (c.fill === 'color') + '">Màu đơn</button>' +
@@ -817,16 +910,36 @@
     if (act === 't-bgimg') { if (B.images.bg) s.bg = 'image'; else { pickImage('bg'); return; } }
     if (act === 't-pal') {
       const snap = snapshot();
-      const pal = (B.theme.THEMES[s.theme] || B.theme.THEMES.matcha).pal;
+      const pal = (B.theme.THEMES[s.theme] || B.theme.THEMES.binoday).pal;
       S.data.calendars.forEach((c, i) => { c.mau = pal[i % pal.length]; });
       B.saveData();
       toast('Đã đổi màu các lịch theo chủ đề', undoTo(snap));
     }
     B.saveSettings(); B.theme.apply(); render(); openTheme();
   }
-  function pickImage(purpose) { imgPurpose = purpose; $('imgFile').value = ''; $('imgFile').click(); }
-  async function onImagePicked(file) {
+  function pickImage(purpose, multi) { imgPurpose = purpose; $('imgFile').multiple = !!multi; $('imgFile').value = ''; $('imgFile').click(); }
+  async function onImagePicked(files) {
+    const file = files && files[0];
     if (!file) return;
+    if (imgPurpose === 'note') {
+      if (!imgDraft) return;
+      const room = MAX_IMG - imgDraft.anh.length;
+      const list = Array.from(files).slice(0, Math.max(0, room));
+      let bad = 0;
+      for (const f of list) {
+        try {
+          const data = await B.compressImage(f, 1280, 0.8);
+          const key = 'note-' + u.uid();
+          await B.idb.put(key, data);
+          if (!imgDraft) { B.idb.del(key); return; }
+          imgDraft.anh.push(key); imgDraft.added.push(key);
+        } catch (e) { bad++; }
+      }
+      drawThumbs();
+      if (files.length > room) toast('Mỗi ghi chú tối đa ' + MAX_IMG + ' ảnh, Miu chỉ lấy ' + Math.max(0, room) + ' ảnh đầu');
+      else if (bad) toast('Có ' + bad + ' ảnh không đọc được');
+      return;
+    }
     try {
       if (imgPurpose === 'bg') {
         const data = await B.compressImage(file, 1600, 0.82);
@@ -851,6 +964,9 @@
       '<label>Tên Miu gọi bạn<input type="text" id="sTen" maxlength="24" value="' + esc(s.ten) + '"></label>' +
       '<div><span class="lab">Miu xuất hiện</span><div class="seg four">' + Object.entries(B.miu.FREQ_LABEL).map(([k, v]) => '<button data-act="s-freq" data-v="' + k + '" aria-pressed="' + (s.miu.freq === k) + '">' + v + '</button>').join('') + '</div></div>' +
       '<button data-act="s-summon">Gọi Miu ra thử</button>' +
+      '<label class="bigtoggle"><input type="checkbox" id="sRemOn"' + (s.remind.on ? ' checked' : '') + '> Miu nhắc lịch sắp tới, lời nhắc sức khoẻ và ghi chú đến hạn</label>' +
+      '<label>Nhắc lịch trước<select id="sLead">' + [5, 10, 15, 30, 60].map(m => '<option value="' + m + '"' + (+s.remind.lead === m ? ' selected' : '') + '>' + m + ' phút</option>').join('') + '</select></label>' +
+      '<p class="fine">Miu chỉ nhắc được khi BINO đang mở. Muốn điện thoại reo cả khi app đóng, tải file .ics trong ⋯ và trong Sức khoẻ → Lời nhắc.</p>' +
       '<label>Câu nhắc của Miu (mỗi dòng một câu, {ten} sẽ được thay bằng tên của bạn)<textarea id="sLines" rows="7">' + esc(s.miu.lines.join('\n')) + '</textarea></label>' +
       '<label>Câu chúc ở màn chào (mỗi dòng một câu)<textarea id="sWishes" rows="5">' + esc(s.wishes.join('\n')) + '</textarea></label>' +
       '<button class="linkbtn" data-act="s-defaults">Khôi phục các câu mặc định</button>' +
@@ -868,6 +984,7 @@
     if (!lines.length) return err('Cần ít nhất một câu nhắc cho Miu.');
     if (!wishes.length) return err('Cần ít nhất một câu chúc.');
     Object.assign(S.settings, { ten, free: { from, to }, wishes });
+    S.settings.remind = { on: $('sRemOn').checked, lead: +$('sLead').value || 15 };
     S.settings.miu.lines = lines;
     B.saveSettings();
     closeSheet(); render();
@@ -886,7 +1003,7 @@
     openSheet(h);
   }
   function demoHtml(key) {
-    const pal = (B.theme.THEMES[S.settings.theme] || B.theme.THEMES.matcha).pal;
+    const pal = (B.theme.THEMES[S.settings.theme] || B.theme.THEMES.binoday).pal;
     const mc = (c, t) => '<div class="dmc" style="--c:' + c + ';--ci:' + u.inkFor(c) + '">' + t + '</div>';
     switch (key) {
       case 'calendars': return '<div class="dchips">' + S.data.calendars.slice(0, 4).map(c => '<span><i style="background:' + c.mau + '"></i>' + esc(c.ten) + '</span>').join('') + '<span class="dadd">+ Lịch mới</span></div>';
@@ -895,6 +1012,10 @@
       case 'views': return '<div class="dviews">' + Object.values(VIEWS).map((v, i) => '<span' + (i === 3 ? ' class="on"' : '') + '>' + v + '</span>').join('') + '</div>';
       case 'theme': return '<div class="dthemes">' + Object.values(B.theme.THEMES).slice(0, 4).map(t => '<i style="background:' + (t.grad ? 'linear-gradient(135deg,' + t.a1 + ',' + t.a2 + ')' : 'linear-gradient(90deg,' + t.a1 + ' 50%,' + t.a2 + ' 50%)') + '"></i>').join('') + '</div>';
       case 'weather': return '<div class="dwx"><b>27°</b> Mưa rào chiều<span>Khả năng mưa 70%, nhớ mang theo ô</span></div>';
+      case 'brand': return '<div class="dbrand"><div class="dlogo">' + B.brand.mark('bmark', '#FFFDF2') + '</div><b>' + B.brand.NAME + '</b></div>';
+      case 'note': return '<div class="dmc dnote" style="--c:' + pal[1] + ';--ci:' + u.inkFor(pal[1]) + '">14:00 – 15:30, Họp nhóm<span class="cnote"><span class="nico">📝</span><span class="nimg">🖼2</span><span class="nprev">Mang theo bản in kịch bản</span></span><span class="badge soon">hạn ngày mai</span></div>';
+      case 'health': return '<div class="dhealth"><span>😣</span><span>😕</span><span>😐</span><span class="on">🙂</span><span>😄</span></div><div class="dwx"><b>Nhật ký hôm nay</b>Ngủ 7h, hơi mỏi vai<span>Viêm dạ dày · đang theo dõi</span></div>';
+      case 'remind': return '<div class="hrems"><span class="hchip done"><span>✓</span><b>07:30</b>Uống thuốc dạ dày</span><span class="hchip"><span>🏃</span><b>18:00</b>Chạy bộ 30 phút</span></div><div class="dmiu">"' + esc(fill('💊 {ten} ơi, 20:00 rồi: Uống thuốc dạ dày.')) + '"<b>Xong rồi</b></div>';
       case 'miu': return '<div class="dmiu">"' + esc(fill('Mẹ đang nhớ {ten} đó, gọi cho mẹ đi.')) + '"<b>Con mèo này cút đi</b></div>';
       default: return '';
     }
@@ -918,7 +1039,7 @@
     if (s.type === 'intro') {
       say = s.v.intro;
       pane = '<div class="tpane"><h3>Bản ' + esc(s.v.version) + '</h3><p class="fine">Cập nhật ngày ' + short(s.v.date) + '/' + s.v.date.slice(0, 4) + '</p><div class="tlist">' +
-        s.v.slides.map((sl, k) => '<span style="--c:' + (B.theme.THEMES[S.settings.theme] || B.theme.THEMES.matcha).pal[k % 8] + '">' + esc(sl.title) + '</span>').join('') + '</div></div>';
+        s.v.slides.map((sl, k) => '<span style="--c:' + (B.theme.THEMES[S.settings.theme] || B.theme.THEMES.binoday).pal[k % 8] + '">' + esc(sl.title) + '</span>').join('') + '</div></div>';
     } else if (s.type === 'feat') {
       say = s.sl.say;
       pane = '<div class="tpane"><h3>' + esc(s.sl.title) + '</h3><div class="tdemo">' + demoHtml(s.sl.demo) + '</div><ol class="tsteps">' +
@@ -926,7 +1047,7 @@
         (s.sl.action ? '<button class="linkbtn" data-tact="try" data-v="' + s.sl.action + '">Thử ngay</button>' : '') + '</div>';
     } else {
       say = s.v.outro || 'Xong rồi đó!';
-      pane = '<div class="tpane center"><h3>bino ' + esc(B.VERSION) + '</h3><p class="fine">Đã sẵn sàng</p><p class="tnote">Nhớ sao lưu dữ liệu mỗi tuần một lần trong ⋯</p><p class="tnote">Giữ ⋮ trên thẻ để kéo dời lịch như trước</p></div>';
+      pane = '<div class="tpane center"><div class="tlogo">' + B.brand.mark('bmark') + '</div><h3>' + B.brand.NAME + ' ' + esc(B.VERSION) + '</h3><p class="fine">Đã sẵn sàng</p><p class="tnote">Nhớ sao lưu dữ liệu mỗi tuần một lần trong ⋯</p><p class="tnote">Giữ ⋮ trên thẻ để kéo dời lịch như trước</p></div>';
     }
     const last = i === slides.length - 1;
     $('tourBody').innerHTML = '<div class="thead"><span>Bản ' + esc(s.v.version) + ', có gì mới</span>' + (last ? '' : '<button class="linkbtn" data-tact="skip">Bỏ qua</button>') + '</div>' +
@@ -950,6 +1071,8 @@
       else if (action === 'theme') openTheme();
       else if (action === 'weather') { cursor = new Date(); setView('ngay'); window.scrollTo(0, 0); }
       else if (action === 'miu') setTimeout(() => B.miu.maybeShow(true), 400);
+      else if (action === 'health') B.health.open('homnay');
+      else if (action === 'health-nhac') B.health.open('nhac');
     });
   }
 
@@ -972,9 +1095,9 @@
     const greet = h < 11 ? 'Chào buổi sáng' : h < 13 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối';
     const wishes = S.settings.wishes;
     const sp = $('splash');
-    sp.innerHTML = '<div class="splash-in"><div class="splash-cat">' + B.miu.SVG + '</div><p class="wordmark big"><span class="w1">bino</span><span class="w2">schedule</span></p>' +
+    sp.innerHTML = '<div class="splash-in"><div class="splash-logo">' + B.brand.mark('bmark', '#FFFDF2') + '</div><p class="splash-name">' + B.brand.NAME + '</p>' +
       '<p class="splash-greet">' + greet + ', ' + esc(S.settings.ten) + '</p><p class="splash-wish">' + esc(fill(wishes[Math.floor(Math.random() * wishes.length)])) + '</p>' +
-      '<p class="splash-note">' + esc(splashNote()) + '</p><p class="splash-foot">Chạm để vào ngay. Bản ' + B.VERSION + '</p></div>';
+      '<p class="splash-note">' + esc(splashNote()) + '</p><div class="splash-load" aria-hidden="true"><i></i></div><p class="splash-foot">Chạm để vào ngay. Bản ' + B.VERSION + '</p></div>';
     sp.hidden = false;
     const done = () => {
       if (sp.hidden || sp.classList.contains('out')) return;
@@ -983,12 +1106,12 @@
     };
     sp.onclick = done;
     sp.onkeydown = done;
-    setTimeout(done, 2000);
+    setTimeout(done, 2100);
   }
   function afterSplash() {
     const p = pendingVersions();
     if (p.length) openTour(p);
-    else setTimeout(() => B.miu.maybeShow(), 4000);
+    else setTimeout(() => { if (!B.remind.tick()) setTimeout(() => B.miu.maybeShow(), 3000); }, 1500);
   }
 
   /* ---------- Thời tiết ---------- */
@@ -1012,7 +1135,7 @@
       rain: B.weather.isRainy(wx)
     };
   };
-  function isBusy() { return !!drag || $('dlg').open || $('menu').open || $('tour').open || !$('splash').hidden; }
+  function isBusy() { return !!drag || $('dlg').open || $('menu').open || $('tour').open || $('lb').open || !$('splash').hidden; }
   B.isBusyUI = isBusy;
 
   /* ---------- Sao lưu ---------- */
@@ -1027,22 +1150,23 @@
   }
   function backup() {
     const settings = Object.assign({}, S.settings);
-    download('bino-sao-luu-' + todayS() + '.json', JSON.stringify({ app: 'bino-schedule', version: 3, appVersion: B.VERSION, data: S.data, log: S.log, settings, images: B.images }, null, 1), 'application/json');
+    download('bino-sao-luu-' + todayS() + '.json', JSON.stringify({ app: 'bino-schedule', version: 4, appVersion: B.VERSION, data: S.data, log: S.log, settings, health: B.health.data, images: B.images }, null, 1), 'application/json');
     toast('Đã tải file sao lưu');
   }
   function restore(text) {
     let obj;
-    try { obj = JSON.parse(text); } catch (e) { toast('File này không phải bản sao lưu của BINO SCHEDULE.'); return; }
-    if (!obj || typeof obj !== 'object') { toast('File này không phải bản sao lưu của BINO SCHEDULE.'); return; }
+    try { obj = JSON.parse(text); } catch (e) { toast('File này không phải bản sao lưu của BINO DAY\'S.'); return; }
+    if (!obj || typeof obj !== 'object') { toast('File này không phải bản sao lưu của BINO DAY\'S.'); return; }
     if (!window.confirm('Thay toàn bộ dữ liệu hiện tại bằng file sao lưu này?')) return;
     const snap = snapshot();
     if (obj.data && Array.isArray(obj.data.calendars)) {
       S.data = obj.data; S.log = obj.log || {};
       if (obj.settings) S.settings = B.mergeSettings(obj.settings);
       if (obj.images) Object.entries(obj.images).forEach(([k, v]) => B.idb.put(k, v));
+      if (obj.health && typeof obj.health === 'object') B.health.replace(obj.health);
     } else {
       const log = obj.log && !Array.isArray(obj.log) ? obj.log : obj;
-      if (typeof log !== 'object' || Array.isArray(log)) { toast('File này không phải bản sao lưu của BINO SCHEDULE.'); return; }
+      if (typeof log !== 'object' || Array.isArray(log)) { toast('File này không phải bản sao lưu của BINO DAY\'S.'); return; }
       S.log = log;
       if (Array.isArray(obj.custom)) B.migrateOldCustom(obj.custom, S.data);
     }
@@ -1078,6 +1202,9 @@
     if (act === 'kind' || act === 'rep' || act === 'day' || act === 'mau') return formAct(act, v);
     if (act === 'form-save') return saveForm();
     if (act === 'cal-new-from-form') { readForm(); openCalEdit(null, 'form'); return; }
+    if (act === 'cal-edit-from-form') { readForm(); if (B.CAL[formCtx.f.lich]) openCalEdit(formCtx.f.lich, 'form'); return; }
+    if (act.indexOf('img-') === 0) return imgAct(act, v);
+    if (act.indexOf('h-') === 0 && B.health) return B.health.act(act, v, b);
     if (act === 'free-day') { const ds = b.closest('.sheet-body').querySelector('.freelist').dataset.day; return openFree(ymd(addDays(parseDate(ds), +v))); }
     if (act === 'free-add') { const [ds, s, en] = v.split('|'); return openForm({ date: ds, s: +s, e: +en }); }
     if (act === 'cal-up') return moveCal(v, -1);
@@ -1125,6 +1252,7 @@
     $('fab').onclick = () => openForm({});
     $('eyeBtn').onclick = () => openFree(view === 'thang' || view === 'nam' ? todayS() : (inWeek(ymd(cursor)) ? ymd(cursor) : todayS()));
     $('menuBtn').onclick = () => $('menu').showModal();
+    $('healthBtn').onclick = () => B.health.open('homnay');
 
     $('chips').addEventListener('click', e => {
       const b = e.target.closest('[data-cal]');
@@ -1142,6 +1270,8 @@
     $('board').addEventListener('click', e => {
       const tick = e.target.closest('[data-tick]');
       if (tick) return toggleDone(tick.dataset.tick);
+      const ht = e.target.closest('[data-htick]');
+      if (ht) { const on = B.health.toggle(ht.dataset.htick); render(); if (on) toast('Giỏi lắm ' + S.settings.ten + '!'); return; }
       const add = e.target.closest('[data-add]');
       if (add) return openForm({ date: add.dataset.add });
       const hf = e.target.closest('[data-half]');
@@ -1174,7 +1304,7 @@
     $('dlgBody').addEventListener('click', onSheetClick);
     $('dlgBody').addEventListener('input', () => { const el = $('fErr'); if (el) el.textContent = ''; });
     $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) closeSheet(); });
-    $('dlg').addEventListener('close', () => { openId = null; });
+    $('dlg').addEventListener('close', () => { openId = null; discardImgDraft(); });
     $('tourBody').addEventListener('click', onTourClick);
     $('tour').addEventListener('cancel', e => { e.preventDefault(); closeTour(); });
 
@@ -1184,7 +1314,8 @@
       if (!b) return;
       const a = b.dataset.menu;
       $('menu').close();
-      if (a === 'calendars') openCalendars();
+      if (a === 'health') B.health.open('homnay');
+      else if (a === 'calendars') openCalendars();
       else if (a === 'theme') openTheme();
       else if (a === 'settings') openSettings();
       else if (a === 'whatsnew') openVersions();
@@ -1200,7 +1331,9 @@
       r.onload = () => restore(r.result);
       r.readAsText(f);
     });
-    $('imgFile').addEventListener('change', e => onImagePicked(e.target.files[0]));
+    $('imgFile').addEventListener('change', e => onImagePicked(e.target.files));
+    $('lb').addEventListener('click', () => $('lb').close());
+    $('summary').addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) openDetails(o.dataset.open); });
 
     document.addEventListener('keydown', e => {
       if (isBusy() || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
@@ -1212,27 +1345,42 @@
     B.miu.bind();
     setInterval(() => {
       if (!isBusy() && (view === 'ngay' || view === 'buoi' || view === 'tuan')) render();
-      B.miu.maybeShow();
-    }, 60000);
+      if (!B.remind.tick()) B.miu.maybeShow();
+    }, 30000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!isBusy()) render();
+      setTimeout(() => B.remind.tick(), 1200);
+    });
     setInterval(() => loadWeather(false), 30 * 60000);
   }
 
   /* ---------- Khởi động ---------- */
   function init() {
     S = B.load();
+    B.health.load();
     hidden = new Set(S.settings.hidden);
     view = S.settings.view && VIEWS[S.settings.view] ? S.settings.view : (narrow ? 'ngay' : 'tuan');
-    $('version').textContent = 'bino schedule ' + B.VERSION;
+    $('version').textContent = B.brand.NAME + ' ' + B.VERSION;
     B.theme.apply();
     bind();
     wx = B.readStore(B.K.weather, null);
     render();
     showSplash();
     loadWeather(false);
-    B.idb.loadAll().then(imgs => { if (Object.keys(imgs).length) { B.theme.apply(); render(); } });
+    B.idb.loadAll().then(imgs => {
+      if (!Object.keys(imgs).length) return;
+      // Dọn ảnh ghi chú không còn được dùng (ví dụ sau khi xóa cả chuỗi lịch)
+      const used = new Set(B.health.imageRefs());
+      Object.values(S.log).forEach(L => (L.anh || []).forEach(k => used.add(k)));
+      Object.keys(imgs).forEach(k => { if (k.indexOf('note-') === 0 && !used.has(k)) B.idb.del(k); });
+      B.theme.apply(); render();
+    });
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
+  B.ui = { openSheet, closeSheet, head, err, toast, render, download, startImgDraft, discardImgDraft, commitImgDraft, thumbsHtml, viewImage,
+    openDetails, findItem, dueLabel, firstLine, isBusy: () => isBusy() };
   B.app = { render, setView, openForm, openFree, openCalendars, openTheme, openSettings, openTour, openDetails, pendingVersions };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

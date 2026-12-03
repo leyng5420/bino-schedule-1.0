@@ -1,8 +1,8 @@
-/* bino schedule 1.0: dữ liệu, bộ máy lịch, lưu trữ */
+/* BINO DAY'S 1.1: dữ liệu, bộ máy lịch, lưu trữ */
 (function () {
   'use strict';
   const B = window.Bino = window.Bino || {};
-  B.VERSION = '1.0';
+  B.VERSION = '1.1';
 
   /* ---------- Tiện ích ---------- */
   const DOW = { CN: 0, T2: 1, T3: 2, T4: 3, T5: 4, T6: 5, T7: 6 };
@@ -53,7 +53,7 @@
   /* ---------- Lưu trữ ---------- */
   const K = {
     data: 'bino-data-v1', log: 'bino-schedule-log-v1', settings: 'bino-settings-v1',
-    weather: 'bino-weather-v1', oldCustom: 'bino-schedule-custom-v1', oldUi: 'bino-schedule-ui-v2'
+    weather: 'bino-weather-v1', health: 'bino-health-v1', oldCustom: 'bino-schedule-custom-v1', oldUi: 'bino-schedule-ui-v2'
   };
   B.K = K;
   function readStore(key, fallback) {
@@ -85,11 +85,13 @@
     'Một ngày dễ thương đang chờ {ten} đó'
   ];
   const DEFAULT_SETTINGS = {
-    ten: 'Cún', mode: 'dark', theme: 'matcha', bg: 'theme', border: 'none', radius: 18,
+    ten: 'Cún', mode: 'dark', theme: 'binoday', bg: 'theme', border: 'none', radius: 18,
     view: null, hidden: [], free: { from: 6, to: 23 }, loc: null, lastSeen: null,
     miu: { freq: 'vua', lines: DEFAULT_MIU_LINES.slice() },
     wishes: DEFAULT_WISHES.slice(),
-    miuState: { day: '', count: 0, last: 0, shooUntil: 0, said: [] }
+    miuState: { day: '', count: 0, last: 0, shooUntil: 0, said: [] },
+    remind: { on: true, lead: 15 },
+    remindState: { day: '', shown: {}, snooze: {} }
   };
   B.DEFAULTS = { MIU_LINES: DEFAULT_MIU_LINES, WISHES: DEFAULT_WISHES };
 
@@ -136,6 +138,8 @@
     out.miu = Object.assign(clone(DEFAULT_SETTINGS.miu), (s && s.miu) || {});
     out.free = Object.assign(clone(DEFAULT_SETTINGS.free), (s && s.free) || {});
     out.miuState = Object.assign(clone(DEFAULT_SETTINGS.miuState), (s && s.miuState) || {});
+    out.remind = Object.assign(clone(DEFAULT_SETTINGS.remind), (s && s.remind) || {});
+    out.remindState = Object.assign(clone(DEFAULT_SETTINGS.remindState), (s && s.remindState) || {});
     if (!Array.isArray(out.wishes) || !out.wishes.length) out.wishes = DEFAULT_WISHES.slice();
     if (!Array.isArray(out.miu.lines) || !out.miu.lines.length) out.miu.lines = DEFAULT_MIU_LINES.slice();
     if (!Array.isArray(out.hidden)) out.hidden = [];
@@ -154,6 +158,13 @@
     if (!settings) {
       const oldUi = readStore(K.oldUi, {});
       settings = { hidden: oldUi.hidden || [] };
+    }
+    // Bản 1.1 đổi sang nhận diện BINO DAY'S: chuyển chủ đề một lần, vẫn đổi lại được trong Giao diện
+    if (!settings.brand11) {
+      settings.brand11 = true;
+      settings.theme = 'binoday';
+      if (settings.bg !== 'image') settings.bg = 'theme';
+      if (!fresh) writeStore(K.settings, settings);
     }
     B.state = { data, log: readStore(K.log, {}), settings: mergeSettings(settings), fresh };
     if (fresh) saveData();
@@ -225,6 +236,10 @@
     x.boQua = !!L.boQua;
     x.xoa = !!L.xoa;
     x.ghiChu = L.ghiChu || '';
+    x.anh = Array.isArray(L.anh) ? L.anh.slice() : [];
+    x.han = L.han || '';
+    x.hanGio = L.hanGio || '';
+    x.coGhiChu = !!(x.ghiChu || x.anh.length || x.han);
     x.phut = L.phutThucTe || null;
     x.daDoi = !!(L.doiNgay || (L.doiGio && !inst.allDay));
     return x;
@@ -322,7 +337,7 @@
     const dt = (ds, h) => ds.replace(/-/g, '') + 'T' + hm(h).replace(':', '') + '00';
     const fold = line => { let out = ''; while (line.length > 73) { out += line.slice(0, 73) + '\r\n '; line = line.slice(73); } return out + line; };
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BINO SCHEDULE//VI', 'CALSCALE:GREGORIAN',
-      'X-WR-CALNAME:BINO SCHEDULE', 'X-WR-TIMEZONE:Asia/Ho_Chi_Minh', 'BEGIN:VTIMEZONE', 'TZID:Asia/Ho_Chi_Minh',
+      'X-WR-CALNAME:BINO DAY\'S', 'X-WR-TIMEZONE:Asia/Ho_Chi_Minh', 'BEGIN:VTIMEZONE', 'TZID:Asia/Ho_Chi_Minh',
       'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:+0700', 'TZOFFSETTO:+0700', 'TZNAME:+07', 'END:STANDARD', 'END:VTIMEZONE'];
     list.forEach(x => {
       const cal = B.CAL[x.lich];
@@ -330,7 +345,8 @@
       if (x.allDay) lines.push('DTSTART;VALUE=DATE:' + x.date.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + ymd(addDays(parseDate(x.date), 1)).replace(/-/g, ''));
       else lines.push('DTSTART;TZID=Asia/Ho_Chi_Minh:' + dt(x.date, x.s), 'DTEND;TZID=Asia/Ho_Chi_Minh:' + dt(x.date, x.e));
       lines.push(fold('SUMMARY:' + e((x.quanTrong ? '★ ' : '') + x.ten + ' (' + cal.ten + ')')), fold('CATEGORIES:' + e(cal.ten)));
-      if (x.ghiChu) lines.push(fold('DESCRIPTION:' + e(x.ghiChu)));
+      const desc = [x.ghiChu, x.han ? 'Hạn: ' + short(x.han) + (x.hanGio ? ' ' + x.hanGio : '') : '', x.anh.length ? '(+ ' + x.anh.length + ' ảnh trong BINO)' : ''].filter(Boolean).join('\n');
+      if (desc) lines.push(fold('DESCRIPTION:' + e(desc)));
       if (!x.allDay) lines.push('BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', fold('DESCRIPTION:' + e(x.ten)), 'END:VALARM');
       lines.push('END:VEVENT');
     });
